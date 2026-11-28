@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Knowledge Quiz</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      padding: 22px; font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #e8eaff, #f8eaff); color: #222;
+    }
+    .card {
+      width: min(100%, 560px); background: #fff; padding: 30px;
+      border-radius: 18px; box-shadow: 0 12px 35px rgba(35,25,80,.14);
+    }
+    h1 { margin: 0 0 8px; text-align: center; color: #4b42a8; }
+    .subtitle { margin: 0 0 25px; text-align: center; color: #666; }
+    .field { margin: 16px 0; }
+    .field label { display: block; margin-bottom: 7px; font-weight: 600; }
+    .field input {
+      width: 100%; padding: 13px; border: 1.5px solid #dedcf2;
+      border-radius: 9px; font-size: 16px;
+    }
+    .field input:focus { outline: 2px solid #b9b2ff; border-color: #6558d3; }
+    button {
+      width: 100%; border: 0; border-radius: 10px; padding: 14px;
+      margin-top: 12px; background: #6558d3; color: white;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    button:hover { background: #5145b8; }
+    .error { min-height: 20px; color: #c0392b; font-size: 14px; }
+    .progress-info { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 9px; color: #555; font-size: 14px; }
+    .progress-track { height: 9px; overflow: hidden; border-radius: 20px; background: #ecebfa; margin-bottom: 25px; }
+    .progress-fill { width: 20%; height: 100%; background: #6558d3; border-radius: inherit; transition: width .25s ease; }
+    #question { font-size: 21px; line-height: 1.4; margin: 0 0 20px; }
+    .choices { display: grid; gap: 12px; }
+    .choice {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      border: 1.5px solid #dedcf2; border-radius: 11px; cursor: pointer;
+    }
+    .choice:hover { border-color: #7569df; background: #f8f7ff; }
+    .choice:has(input:checked) { border-color: #6558d3; background: #f0efff; }
+    .choice input { accent-color: #6558d3; width: 17px; height: 17px; }
+    .choice span { line-height: 1.35; }
+    .message { min-height: 22px; margin: 12px 0 0; color: #c0392b; font-size: 14px; }
+    #result { text-align: center; }
+    .score { font-size: 42px; font-weight: 700; color: #5145b8; margin: 18px 0 8px; }
+    .result-text { color: #555; line-height: 1.5; }
+    .welcome { text-align: center; color: #555; margin: 0 0 18px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 480px) {
+      body { padding: 14px; }
+      .card { padding: 22px 18px; }
+      #question { font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <section id="login-section">
+      <h1>Welcome Back!</h1>
+      <p class="subtitle">Login to start your Knowledge Quiz</p>
+      <form id="login-form">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" type="text" placeholder="Enter your username" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="Enter your password" required autocomplete="current-password">
+        </div>
+        <p class="error" id="login-error" aria-live="polite"></p>
+        <button type="submit">Login</button>
+      </form>
+      <p class="subtitle" style="font-size:13px;margin:18px 0 0">Demo login: enter any username and a password of at least 4 characters.</p>
+    </section>
+
+    <section id="quiz-section" hidden>
+      <h1>Knowledge Quiz</h1>
+      <p class="welcome" id="welcome-message"></p>
+      <div class="progress-info">
+        <span id="question-count">Question 1 of 5</span>
+        <span id="progress-percent">20% completed</span>
+      </div>
+      <div class="progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="1" id="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <h2 id="question"></h2>
+      <div class="choices" id="choices"></div>
+      <p class="message" id="message" aria-live="polite"></p>
+      <button type="button" id="next-button">Next Question</button>
+    </section>
+
+    <section id="result-section" hidden aria-live="polite">
+      <h1>Quiz Completed!</h1>
+      <p class="score" id="score"></p>
+      <p class="result-text" id="result-text"></p>
+      <button type="button" id="restart-button">Restart Quiz</button>
+      <button type="button" id="logout-button" style="background:#777">Logout</button>
+    </section>
+  </main>
+
+  <script>
+    // Quiz questions, choices and correct answers are stored in arrays.
+    const questions = [
+      "Which language is used to structure a web page?",
+      "Which HTML element is used to create a hyperlink?",
+      "Which CSS property changes the text color?",
+      "Which keyword declares a block-scoped variable in JavaScript?",
+      "Which method displays a message in the browser console?"
+    ];
+    const choices = [
+      ["HTML", "CSS", "Python", "SQL"],
+      ["<link>", "<a>", "<p>", "<img>"],
+      ["font-style", "background-color", "color", "text-size"],
+      ["var", "let", "print", "define"],
+      ["console.log()", "alert.log()", "print()", "message()"]
+    ];
+    const correctAnswers = [0, 1, 2, 1, 0];
+
+    let currentQuestion = 0;
+    let score = 0;
+
+    const loginSection = document.getElementById("login-section");
+    const quizSection = document.getElementById("quiz-section");
+    const resultSection = document.getElementById("result-section");
+    const questionElement = document.getElementById("question");
+    const choicesElement = document.getElementById("choices");
+    const messageElement = document.getElementById("message");
+    const nextButton = document.getElementById("next-button");
+
+    // Demo-only login: checks that both fields are filled and password has 4+ characters.
+    // This is not secure authentication and does not connect to a server or database.
+    document.getElementById("login-form").addEventListener("submit", function(event) {
+      event.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      const error = document.getElementById("login-error");
+
+      if (username === "" || password.length < 4) {
+        error.textContent = "Enter a username and a password with at least 4 characters.";
+        return;
+      }
+
+      error.textContent = "";
+      document.getElementById("welcome-message").textContent = `Hello, ${username}! Best of luck.`;
+      loginSection.hidden = true;
+      quizSection.hidden = false;
+      currentQuestion = 0;
+      score = 0;
+      showQuestion();
+    });
+
+    function showQuestion() {
+      const progress = ((currentQuestion + 1) / questions.length) * 100;
+      document.getElementById("question-count").textContent = `Question ${currentQuestion + 1} of ${questions.length}`;
+      document.getElementById("progress-percent").textContent = `${Math.round(progress)}% completed`;
+      document.getElementById("progress-fill").style.width = `${progress}%`;
+      document.getElementById("progress-bar").setAttribute("aria-valuenow", currentQuestion + 1);
+      questionElement.textContent = questions[currentQuestion];
+      choicesElement.innerHTML = "";
+      messageElement.textContent = "";
+
+      choices[currentQuestion].forEach((choice, index) => {
+        const label = document.createElement("label");
+        label.className = "choice";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "answer";
+        radio.value = index;
+        const text = document.createElement("span");
+        text.textContent = choice;
+        label.append(radio, text);
+        choicesElement.appendChild(label);
+      });
+
+      nextButton.textContent = currentQuestion === questions.length - 1 ? "Finish Quiz" : "Next Question";
+    }
+
+    function goToNextQuestion() {
+      const selected = document.querySelector('input[name="answer"]:checked');
+      if (!selected) {
+        messageElement.textContent = "Please select an answer before continuing.";
+        return;
+      }
+      if (Number(selected.value) === correctAnswers[currentQuestion]) score++;
+      currentQuestion++;
+      if (currentQuestion < questions.length) showQuestion();
+      else showResult();
+    }
+
+    function showResult() {
+      quizSection.hidden = true;
+      resultSection.hidden = false;
+      document.getElementById("score").textContent = `${score} / ${questions.length}`;
+      const percentage = (score / questions.length) * 100;
+      let feedback = "Keep practising. You can improve your score!";
+      if (percentage === 100) feedback = "Excellent work! You got every answer correct.";
+      else if (percentage >= 60) feedback = "Good job! You have a good understanding.";
+      document.getElementById("result-text").textContent =
+        `You answered ${score} out of ${questions.length} questions correctly. ${feedback}`;
+    }
+
+    function restartQuiz() {
+      currentQuestion = 0;
+      score = 0;
+      resultSection.hidden = true;
+      quizSection.hidden = false;
+      showQuestion();
+    }
+
+    function logout() {
+      resultSection.hidden = true;
+      loginSection.hidden = false;
+      document.getElementById("login-form").reset();
+      document.getElementById("login-error").textContent = "";
+    }
+
+    nextButton.addEventListener("click", goToNextQuestion);
+    document.getElementById("restart-button").addEventListener("click", restartQuiz);
+    document.getElementById("logout-button").addEventListener("click", logout);
+  </script>
+</body>
+</html>
